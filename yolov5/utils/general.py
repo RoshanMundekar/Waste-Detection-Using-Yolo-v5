@@ -467,7 +467,18 @@ def check_font(font=FONT, progress=False):
     if not font.exists() and not file.exists():
         url = f'https://ultralytics.com/assets/{font.name}'
         LOGGER.info(f'Downloading {url} to {file}...')
-        torch.hub.download_url_to_file(url, str(file), progress=progress)
+        try:
+            # Use requests to handle HTTP 308 redirects (torch.hub uses urllib which does not follow 308)
+            import requests
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            with requests.get(url, stream=True, allow_redirects=True, timeout=30) as r:
+                r.raise_for_status()
+                with open(str(file), 'wb') as f:
+                    for chunk in r.iter_content(chunk_size=8192):
+                        f.write(chunk)
+        except Exception:
+            # Fallback to torch.hub if requests fails
+            torch.hub.download_url_to_file(url, str(file), progress=progress)
 
 
 def check_dataset(data, autodownload=True):
