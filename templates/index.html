@@ -1,351 +1,592 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 
 <head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<meta http-equiv="X-UA-Compatible" content="ie=edge">
-	<title>Web App</title>
-	<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css"
-		integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
-	<style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AI-powered waste detection system using YOLOv5 deep learning. Upload an image to instantly identify and classify waste items." />
+  <title>WasteVision AI — Waste Detection Using YOLOv5</title>
 
-		.iupload h3 {
-			color: #1b2d6b;
-			font-size: 30px;
-			font-weight: 700;
-		}
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50:  '#f0fdf4',
+              100: '#dcfce7',
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            },
+            dark: {
+              900: '#0a0f0d',
+              800: '#111813',
+              700: '#1a2420',
+              600: '#243028',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'spin-slow': 'spin 1.5s linear infinite',
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'fade-in': 'fadeIn 0.5s ease-in-out',
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0', transform: 'translateY(10px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- jQuery -->
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
 
-		.img-part-1 {
-			height: 300px;
-			width: 300px;
-			margin: 0px auto;
-		}
+  <style>
+    body { font-family: 'Inter', sans-serif; }
 
-		.image-part {
-			height: 300px;
-			width: 300px;
-			border: 1px solid #1b2d6b;
-		}
+    /* Drag-over state */
+    .drag-over {
+      border-color: #22c55e !important;
+      background-color: #f0fdf4 !important;
+    }
 
-		.image-part img {
-			/* position: absolute; */
-			height: 300px;
-			width: 300px;
-			display: none;
-			padding: 5px;
-		}
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #22c55e; border-radius: 3px; }
 
-		.image-part #video {
-			/* display: block; */
-			height: 300px;
-			width: 300px;
-			padding: 5px;
-		}
+    /* Loader overlay */
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #loading.active { display: flex; }
 
-		.res-part {
-			/* margin-left: 20px; */
-			height: 400px;
-			width: 100%;
-			padding: 5px;
-			margin: 0px auto;
-			overflow: auto;
-		}
+    /* Spinner ring */
+    .spinner {
+      width: 64px;
+      height: 64px;
+      border: 5px solid rgba(255,255,255,0.2);
+      border-top-color: #22c55e;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-		.upload-image {
-			/* margin-left: 20px; */
-			height: 400px;
-			width: auto;;
-			padding: 5px;
-			margin: 0px auto;
-			overflow: auto;
-		}
+    /* Result image animation */
+    #result-img { animation: fadeIn 0.5s ease-in-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to   { opacity: 1; transform: scale(1); }
+    }
 
-		.resp-img {
-			height: 400px;
-			width: auto;
-			margin: 0px auto;
-		}
+    /* Gradient hero text */
+    .gradient-text {
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 50%, #4ade80 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
 
-		.jsonRes {
-			margin-left: 30px;
-		}
+    /* Glowing button */
+    .btn-glow:hover {
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+    }
 
-		#send {
-			cursor: pointer;
-		}
+    /* Upload zone pulse border */
+    @keyframes border-pulse {
+      0%, 100% { border-color: #d1fae5; }
+      50% { border-color: #22c55e; }
+    }
+    .upload-zone { animation: border-pulse 3s ease-in-out infinite; }
+    .upload-zone:hover { animation: none; border-color: #22c55e; }
 
-		.btn-part {
-			width: 325px;
-		}
-
-		textarea,
-		select,
-		.form-control,
-		.custom-select,
-		button.btn,
-		.btn-primary,
-		input[type="text"],
-		input[type="url"],
-		.uneditable-input {
-			border: 1px solid #363e75;
-			outline: 0 !important;
-			border-radius: 0px;
-			box-shadow: none;
-			-webkit-box-shadow: none;
-			-moz-box-shadow: none;
-			-moz-transition: none;
-			-webkit-transition: none;
-		}
-
-		textarea:focus,
-		select:focus,
-		.form-control:focus,
-		.btn:focus,
-		.btn-primary:focus,
-		.custom-select:focus,
-		input[type="text"]:focus,
-		.uneditable-input:focus {
-			border: 1px solid #007bff;
-			outline: 0 !important;
-			border-radius: 0px;
-			box-shadow: none;
-			-webkit-box-shadow: none;
-			-moz-box-shadow: none;
-			-moz-transition: none;
-			-webkit-transition: none;
-		}
-
-		#loading {
-			position: fixed;
-			left: 0px;
-			top: 0px;
-			width: 100%;
-			height: 100%;
-			z-index: 9999999999;
-			overflow: hidden;
-			background: rgba(255, 255, 255, 0.7);
-		}
-
-		.loader {
-			border: 8px solid #f3f3f3;
-			border-top: 8px solid #363e75;
-			border-radius: 50%;
-			width: 60px;
-			height: 60px;
-			left: 50%;
-			margin-left: -4em;
-			display: block;
-			animation: spin 2s linear infinite;
-		}
-
-		.loader,
-		.loader:after {
-			display: block;
-			position: absolute;
-			top: 50%;
-			margin-top: -4.05em;
-		}
-
-		@keyframes spin {
-			0% {
-				transform: rotate(0deg);
-			}
-
-			100% {
-				transform: rotate(360deg);
-			}
-		}
-
-		.logo {
-			position: absolute;
-			right: 0px;
-			bottom: 0px;
-			margin-right: 30px;
-			margin-bottom: 30px;
-		}
-	</style>
+    /* Stat card hover */
+    .stat-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .stat-card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.08); }
+  </style>
 </head>
 
-<body>
-	<!-- <div class="main container">
-		<section class="iupload">
-			<h3 class="text-center py-4">Object Detection Using TFOD</h3>
-			<div class="row">
-				<div class="img-part col-md-6">
-					<div class="image-part">
-						<video autoplay id="video"
-							poster="https://img.freepik.com/free-vector/group-young-people-posing-photo_52683-18824.jpg?size=338&ext=jpg"></video>
-						<img src="" id="photo">
-						<canvas style="display:none;" id="canvas"></canvas>
-					</div>
-				</div>
-				<div class="col-md-6 col-xs-12 right-part">
-					<h5 class="mb-2">
-						Prediction Results
-					</h5>
-					<div class="row">
-						<div class="res-part2 col-md-2 col-xs-12"></div>
-					</div>
-				</div>
-			</div>
-		</section>
+<body class="bg-slate-50 text-slate-800 antialiased">
 
-		
-	</div> -->
+  <!-- ======================== NAVBAR ======================== -->
+  <nav class="sticky top-0 z-50 bg-dark-900 border-b border-white/5 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Logo -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-lg">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
+          </div>
+          <span class="text-white font-bold text-lg tracking-tight">WasteVision <span class="text-brand-400">AI</span></span>
+        </div>
 
-	<!-- Header -->
-<header class="bg-primary text-center py-5 mb-4">
-	<div class="container">
-	  <h1 class="font-weight-light text-white">Waste Detection using YOLOv5</h1>
-	</div>
-  </header>
-  
-  <!-- Page Content -->
-  <div class="container">
+        <!-- Nav Links (desktop) -->
+        <div class="hidden md:flex items-center gap-8">
+          <a href="#detect" class="text-slate-400 hover:text-white text-sm font-medium transition-colors">Detect</a>
+          <a href="#how-it-works" class="text-slate-400 hover:text-white text-sm font-medium transition-colors">How It Works</a>
+          <a href="#stats" class="text-slate-400 hover:text-white text-sm font-medium transition-colors">Stats</a>
+          <a href="/train" class="bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all btn-glow">
+            Train Model
+          </a>
+        </div>
 
-	  
-	<form class="input-group upload-data row">	
-		<div class="col-xl-6 col-md-6 col-sm-6">
-		<button type="button" class="btn btn-primary col-12" id="uload">Upload</button>
-		</div>
-		<div class="col-xl-6 col-md-6 col-sm-6">
-			<button id="send" type="button" class="btn btn-success col-12">Predict</button>
-		</div>
+        <!-- Mobile menu button -->
+        <button id="mobile-menu-btn" class="md:hidden text-slate-400 hover:text-white p-2">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
 
-		<!-- change url value  -->
+    <!-- Mobile menu -->
+    <div id="mobile-menu" class="hidden md:hidden bg-dark-800 border-t border-white/5 px-4 py-4 space-y-3">
+      <a href="#detect" class="block text-slate-300 text-sm font-medium py-2">Detect</a>
+      <a href="#how-it-works" class="block text-slate-300 text-sm font-medium py-2">How It Works</a>
+      <a href="#stats" class="block text-slate-300 text-sm font-medium py-2">Stats</a>
+      <a href="/train" class="block bg-brand-600 text-white text-sm font-semibold px-4 py-2 rounded-lg text-center">Train Model</a>
+    </div>
+  </nav>
 
-		<input type="hidden" class="form-control mr-2" id="url" placeholder="Enter REST Api url..." value="../predict" />
-		<input name="upload" type="file" id="fileinput" style="position:absolute;top:-500px; display: none;" /><br />
-	</form>
+  <!-- ======================== HERO ======================== -->
+  <section class="bg-dark-900 pt-20 pb-24 px-4 text-center relative overflow-hidden">
+    <!-- Background glow -->
+    <div class="absolute inset-0 overflow-hidden pointer-events-none">
+      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-brand-500/5 rounded-full blur-3xl"></div>
+      <div class="absolute top-0 right-0 w-72 h-72 bg-brand-600/5 rounded-full blur-2xl"></div>
+    </div>
 
-	<div class="row">
-	  <!-- Team Member 1 -->
-	  <div class="col-xl-6 col-md-6 col-sm-6 mb-6">
-		<div class="card border-0 shadow upload-image ">
-		  <!-- <img src="https://source.unsplash.com/TMgQMXoglsM/500x350" class="card-img-top" alt="..."> -->
-		  	<video autoplay id="video" poster="https://img.freepik.com/free-vector/group-young-people-posing-photo_52683-18824.jpg?size=338&ext=jpg"></video>
-			<img src="" class="" id="photo">
-			<canvas style="display:none;" id="canvas"></canvas>
-		  <!-- <div class="card-body text-center">
-			<h5 class="card-title mb-0">Team Member</h5>
-		  </div> -->
-		</div>
-	  </div>
-	  <!-- Team Member 2 -->
-	  <div class="col-xl-6 col-md-6 col-sm-6 mb-6">
-		<div class="card border-0 shadow res-part2">
-		  <div class="card-body text-center">
-			<h5 class="card-title mb-0">Prediction Results</h5>
-		  </div>
-		</div>
-	  </div>
-	</div>
-	<!-- /.row -->
+    <div class="max-w-4xl mx-auto relative z-10">
+      <span class="inline-flex items-center gap-2 bg-brand-500/10 border border-brand-500/20 text-brand-400 text-xs font-semibold px-3 py-1.5 rounded-full mb-6">
+        <span class="w-2 h-2 bg-brand-400 rounded-full animate-pulse"></span>
+        Powered by YOLOv5 Deep Learning
+      </span>
+      <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight mb-6">
+        Detect Waste with<br/>
+        <span class="gradient-text">AI Precision</span>
+      </h1>
+      <p class="text-slate-400 text-lg sm:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
+        Upload any image and our YOLOv5-powered model will instantly identify and classify waste items with bounding boxes and confidence scores.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="#detect"
+          class="inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-400 text-white font-semibold px-8 py-3.5 rounded-xl transition-all btn-glow text-base">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          Try Detection
+        </a>
+        <a href="#how-it-works"
+          class="inline-flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 text-white font-semibold px-8 py-3.5 rounded-xl border border-white/10 transition-all text-base">
+          Learn More
+        </a>
+      </div>
+    </div>
+  </section>
 
-  
+  <!-- ======================== STAT STRIP ======================== -->
+  <section id="stats" class="bg-white border-b border-slate-100 py-10">
+    <div class="max-w-6xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+      <div class="stat-card p-6 rounded-2xl bg-slate-50 border border-slate-100">
+        <div class="text-3xl font-extrabold text-brand-600 mb-1">YOLOv5</div>
+        <div class="text-sm text-slate-500 font-medium">Detection Model</div>
+      </div>
+      <div class="stat-card p-6 rounded-2xl bg-slate-50 border border-slate-100">
+        <div class="text-3xl font-extrabold text-brand-600 mb-1">416px</div>
+        <div class="text-sm text-slate-500 font-medium">Input Resolution</div>
+      </div>
+      <div class="stat-card p-6 rounded-2xl bg-slate-50 border border-slate-100">
+        <div class="text-3xl font-extrabold text-brand-600 mb-1">0.5</div>
+        <div class="text-sm text-slate-500 font-medium">Confidence Threshold</div>
+      </div>
+      <div class="stat-card p-6 rounded-2xl bg-slate-50 border border-slate-100">
+        <div class="text-3xl font-extrabold text-brand-600 mb-1">REST</div>
+        <div class="text-sm text-slate-500 font-medium">API Ready</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== DETECTION TOOL ======================== -->
+  <section id="detect" class="py-20 px-4">
+    <div class="max-w-6xl mx-auto">
+
+      <!-- Section header -->
+      <div class="text-center mb-14">
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-4">Waste Detection Tool</h2>
+        <p class="text-slate-500 text-lg max-w-xl mx-auto">Upload a photo and let our AI locate and identify all waste objects in seconds.</p>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-4 justify-center mb-10">
+        <button id="uload" type="button"
+          class="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-700 text-white font-semibold px-8 py-3.5 rounded-xl transition-all text-base shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+          Upload Image
+        </button>
+        <button id="send" type="button"
+          class="inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-400 text-white font-semibold px-8 py-3.5 rounded-xl transition-all btn-glow text-base shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+          </svg>
+          Run Detection
+        </button>
+        <button id="clear-btn" type="button"
+          class="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-600 font-semibold px-8 py-3.5 rounded-xl border border-slate-200 transition-all text-base">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+          Clear
+        </button>
+      </div>
+
+      <!-- Hidden inputs -->
+      <input type="hidden" id="url" value="../predict" />
+      <input name="upload" type="file" id="fileinput" accept="image/*" style="display:none;" />
+
+      <!-- Image Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Upload Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <div class="w-2.5 h-2.5 rounded-full bg-blue-400"></div>
+              <h3 class="font-semibold text-slate-800 text-sm">Input Image</h3>
+            </div>
+            <span id="upload-badge" class="hidden text-xs font-medium bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full border border-blue-100">
+              Image Loaded
+            </span>
+          </div>
+
+          <!-- Drop zone -->
+          <div id="drop-zone"
+            class="upload-zone relative flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-xl m-4 cursor-pointer transition-all"
+            style="min-height: 340px;" onclick="document.getElementById('fileinput').click()">
+
+            <!-- Placeholder state -->
+            <div id="upload-placeholder" class="flex flex-col items-center justify-center py-12 px-6 text-center">
+              <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+                <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+              </div>
+              <p class="text-slate-600 font-semibold mb-1">Drop your image here</p>
+              <p class="text-slate-400 text-sm">or click to browse files</p>
+              <p class="text-slate-300 text-xs mt-3">Supports JPG, PNG, WEBP</p>
+            </div>
+
+            <!-- Preview image -->
+            <img id="photo" src="" alt="Preview"
+              class="hidden w-full h-full object-contain rounded-xl p-2"
+              style="max-height: 340px;" />
+
+            <canvas style="display:none;" id="canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Result Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <div class="w-2.5 h-2.5 rounded-full bg-brand-400"></div>
+              <h3 class="font-semibold text-slate-800 text-sm">Detection Result</h3>
+            </div>
+            <span id="result-badge" class="hidden text-xs font-medium bg-brand-50 text-brand-700 px-2.5 py-1 rounded-full border border-brand-100">
+              ✓ Complete
+            </span>
+          </div>
+
+          <!-- Result area -->
+          <div id="result-area"
+            class="relative flex flex-col items-center justify-center m-4 rounded-xl bg-slate-50"
+            style="min-height: 340px;">
+
+            <!-- Placeholder -->
+            <div id="result-placeholder" class="flex flex-col items-center justify-center py-12 px-6 text-center">
+              <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4 animate-pulse-slow">
+                <svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+                </svg>
+              </div>
+              <p class="text-slate-400 font-medium mb-1">Awaiting detection</p>
+              <p class="text-slate-300 text-sm">Upload an image and click Run Detection</p>
+            </div>
+
+            <!-- Result image -->
+            <img id="result-img" src="" alt="Detection Result"
+              class="hidden w-full h-full object-contain rounded-xl p-2"
+              style="max-height: 340px;" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Error banner -->
+      <div id="error-banner"
+        class="hidden mt-6 flex items-start gap-3 bg-red-50 border border-red-200 text-red-700 px-5 py-4 rounded-xl text-sm">
+        <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span id="error-message">An error occurred. Please try again.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== HOW IT WORKS ======================== -->
+  <section id="how-it-works" class="bg-white py-20 px-4 border-t border-slate-100">
+    <div class="max-w-5xl mx-auto">
+      <div class="text-center mb-14">
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-4">How It Works</h2>
+        <p class="text-slate-500 text-lg max-w-xl mx-auto">Three simple steps to detect waste using our AI pipeline.</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <!-- Step 1 -->
+        <div class="relative flex flex-col items-center text-center p-8 rounded-2xl bg-slate-50 border border-slate-100 hover:border-brand-200 transition-colors">
+          <div class="w-14 h-14 rounded-2xl bg-brand-500 text-white flex items-center justify-center mb-5 text-2xl font-bold shadow-lg shadow-brand-500/30">1</div>
+          <h3 class="font-bold text-slate-900 text-lg mb-2">Upload Image</h3>
+          <p class="text-slate-500 text-sm leading-relaxed">Select or drag-and-drop any photo containing waste materials — plastic, paper, organic, metal, and more.</p>
+        </div>
+        <!-- Step 2 -->
+        <div class="relative flex flex-col items-center text-center p-8 rounded-2xl bg-slate-50 border border-slate-100 hover:border-brand-200 transition-colors">
+          <div class="w-14 h-14 rounded-2xl bg-brand-500 text-white flex items-center justify-center mb-5 text-2xl font-bold shadow-lg shadow-brand-500/30">2</div>
+          <h3 class="font-bold text-slate-900 text-lg mb-2">AI Processing</h3>
+          <p class="text-slate-500 text-sm leading-relaxed">YOLOv5 processes your image at 416×416 resolution, applying non-maximum suppression and 50% confidence filtering.</p>
+        </div>
+        <!-- Step 3 -->
+        <div class="relative flex flex-col items-center text-center p-8 rounded-2xl bg-slate-50 border border-slate-100 hover:border-brand-200 transition-colors">
+          <div class="w-14 h-14 rounded-2xl bg-brand-500 text-white flex items-center justify-center mb-5 text-2xl font-bold shadow-lg shadow-brand-500/30">3</div>
+          <h3 class="font-bold text-slate-900 text-lg mb-2">View Results</h3>
+          <p class="text-slate-500 text-sm leading-relaxed">Receive an annotated image with bounding boxes, class labels, and confidence scores for every detected waste item.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== FOOTER ======================== -->
+  <footer class="bg-dark-900 text-slate-400 py-10 px-4">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+          </svg>
+        </div>
+        <span class="text-white font-semibold">WasteVision AI</span>
+      </div>
+      <p class="text-slate-500 text-sm">Built with YOLOv5 &amp; Flask · End-to-End Waste Detection Pipeline</p>
+      <div class="flex items-center gap-6 text-sm">
+        <a href="/train" class="hover:text-brand-400 transition-colors">Train Model</a>
+        <a href="#detect" class="hover:text-brand-400 transition-colors">Detect</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================== LOADER OVERLAY ======================== -->
+  <div id="loading">
+    <div class="flex flex-col items-center gap-5">
+      <div class="spinner"></div>
+      <div class="text-center">
+        <p class="text-white font-semibold text-lg">Analyzing Image</p>
+        <p class="text-slate-400 text-sm mt-1">YOLOv5 is detecting waste objects…</p>
+      </div>
+    </div>
   </div>
-  <!-- /.container -->
 
-	<img class="logo"
-		src="https://apparel.ineuronvision.com/static/logo.png" />
+  <!-- ======================== JAVASCRIPT ======================== -->
+  <script>
+    // ── Mobile menu toggle ──────────────────────────────────────────
+    document.getElementById('mobile-menu-btn').addEventListener('click', function () {
+      document.getElementById('mobile-menu').classList.toggle('hidden');
+    });
 
+    // ── State ───────────────────────────────────────────────────────
+    var base_data = "";
+    var myphoto   = document.getElementById('photo');
+    var mycanvas  = document.getElementById('canvas');
 
-	<div id="loading">
-		<div class="loader"></div>
-	</div>
-	<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js"
-		integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q" crossorigin="anonymous">
-	</script>
-	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js"
-		integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous">
-	</script>
+    // ── Drag & Drop ─────────────────────────────────────────────────
+    var dropZone = document.getElementById('drop-zone');
 
-	<script>
-		var mybtn = document.getElementById('startbtn');
-		var myvideo = document.getElementById('video');
-		var mycanvas = document.getElementById('canvas');
-		var myphoto = document.getElementById('photo');
-		var base_data = "";
+    dropZone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+    dropZone.addEventListener('dragleave', function () {
+      dropZone.classList.remove('drag-over');
+    });
+    dropZone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      var files = e.dataTransfer.files;
+      if (files && files[0]) processFile(files[0]);
+    });
 
-		function sendRequest(base64Data) {
-			var type = "json";
-			if (base64Data != "" || base64Data != null) {
-				if (type == "imgtobase") {
-					$(".res-part").html("");
-					$(".res-part").html(base64Data);
-				} else if (type == "basetoimg") {
-					var imageData = $("#imgstring").val();
-					$(".res-part").html("");
-					$(".res-part").append("<img src='data:image/jpeg;base64," + imageData + "' alt='' />");
-				} else {
-					var url = $("#url").val();
-					$("#loading").show();
-					$.ajax({
-						url: url,
-						type: "post",
-						cache: false,
-						async: true,
-						crossDomain: true,
-						headers: {
-							'Content-Type': 'application/json',
-							'Access-Control-Allow-Origin': '*'
-						},
-						data: JSON.stringify({
-							image: base64Data
-						}),
-						success: function (res) {
-							$(".res-part").html("");
-							$(".res-part2").html("");
-							var imageData = res.image;
-							$(".res-part2").append("<img class='resp-img' src='data:image/jpeg;base64," +
-								imageData + "' alt='' />");
-							// $(".res-part").html("<pre>" + JSON.stringify(res[0], undefined, 2) + "</pre>");
-							$("#loading").hide();
-						}
-					});
-				}
-			}
-		}
+    // ── File processing ─────────────────────────────────────────────
+    // base_data is set AFTER img.onload completes (async) — we track readiness
+    var imageReady = false;
 
-		$(document).ready(function () {
-			$("#loading").hide();
+    function processFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showError('Please upload a valid image file (JPG, PNG, WEBP).');
+        return;
+      }
+      hideError();
+      base_data = '';
+      imageReady = false;
 
-			$('#send').click(function (evt) {
-				sendRequest(base_data);
-			});
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var url = e.target.result;
 
-			$('#uload').click(function (evt) {
-				$('#fileinput').focus().trigger('click');
-			});
-			$("#fileinput").change(function () {
-				if (this.files && this.files[0]) {
-					var reader = new FileReader();
-					reader.onload = function (e) {
-						var url = e.target.result;
-						var img = new Image();
-						img.crossOrigin = 'Anonymous';
-						img.onload = function () {
-							var canvas = document.createElement('CANVAS');
-							var ctx = canvas.getContext('2d');
-							canvas.height = this.height;
-							canvas.width = this.width;
-							ctx.drawImage(this, 0, 0);
-							base_data = canvas.toDataURL('image/jpeg', 1.0).replace(
-								/^data:image.+;base64,/, '');
-							canvas = null;
-						};
-						img.src = url;
-						$('#photo').attr('src', url);
-						$('#photo').show();
-						$('#video').hide();
-					}
-					reader.readAsDataURL(this.files[0]);
-				}
-			});
-		});
-	</script>
+        // Show preview immediately
+        myphoto.src = url;
+        myphoto.classList.remove('hidden');
+        document.getElementById('upload-placeholder').classList.add('hidden');
+        document.getElementById('upload-badge').classList.remove('hidden');
+
+        // Build base64 via canvas (async — must complete before predict)
+        var img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = function () {
+          var canvas = document.createElement('CANVAS');
+          var ctx = canvas.getContext('2d');
+          canvas.height = this.height;
+          canvas.width  = this.width;
+          ctx.drawImage(this, 0, 0);
+          base_data = canvas.toDataURL('image/jpeg', 1.0).replace(/^data:image.+;base64,/, '');
+          canvas = null;
+          imageReady = true;
+        };
+        img.src = url;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ── Send prediction request ─────────────────────────────────────
+    function sendRequest(base64Data) {
+      if (!base64Data || !imageReady) {
+        showError('Please upload an image first and wait for it to load.');
+        return;
+      }
+      hideError();
+      var url = document.getElementById('url').value;
+      document.getElementById('loading').classList.add('active');
+
+      $.ajax({
+        url: url,
+        type: 'post',
+        cache: false,
+        async: true,
+        crossDomain: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        },
+        data: JSON.stringify({ image: base64Data }),
+        success: function (res) {
+          document.getElementById('loading').classList.remove('active');
+          // Handle server error response
+          if (res.error) {
+            showError('Server error: ' + res.error);
+            return;
+          }
+          var imageData = res.image;
+          if (imageData) {
+            var resultImg = document.getElementById('result-img');
+            resultImg.src = 'data:image/jpeg;base64,' + imageData;
+            resultImg.classList.remove('hidden');
+            document.getElementById('result-placeholder').classList.add('hidden');
+            document.getElementById('result-badge').classList.remove('hidden');
+          } else {
+            showError('Detection completed but no output image was returned.');
+          }
+        },
+        error: function (xhr) {
+          document.getElementById('loading').classList.remove('active');
+          var msg = 'Server error';
+          try { var r = JSON.parse(xhr.responseText); if (r.error) msg = r.error; } catch(e) {}
+          showError(msg + (xhr.status ? ' (HTTP ' + xhr.status + ')' : '') + '. Is the model trained?');
+        }
+      });
+    }
+
+    // ── Error helpers ───────────────────────────────────────────────
+    function showError(msg) {
+      document.getElementById('error-message').textContent = msg;
+      document.getElementById('error-banner').classList.remove('hidden');
+    }
+    function hideError() {
+      document.getElementById('error-banner').classList.add('hidden');
+    }
+
+    // ── Clear ────────────────────────────────────────────────────────
+    document.getElementById('clear-btn').addEventListener('click', function () {
+      base_data = '';
+      myphoto.src = '';
+      myphoto.classList.add('hidden');
+      document.getElementById('upload-placeholder').classList.remove('hidden');
+      document.getElementById('upload-badge').classList.add('hidden');
+
+      var resultImg = document.getElementById('result-img');
+      resultImg.src = '';
+      resultImg.classList.add('hidden');
+      document.getElementById('result-placeholder').classList.remove('hidden');
+      document.getElementById('result-badge').classList.add('hidden');
+
+      document.getElementById('fileinput').value = '';
+      hideError();
+    });
+
+    // ── jQuery event bindings ────────────────────────────────────────
+    $(document).ready(function () {
+      $('#send').click(function () { sendRequest(base_data); });
+
+      $('#uload').click(function () { $('#fileinput').trigger('click'); });
+
+      $('#fileinput').change(function () {
+        if (this.files && this.files[0]) processFile(this.files[0]);
+      });
+
+      // Smooth scroll for anchor links
+      $('a[href^="#"]').on('click', function (e) {
+        var target = $(this.getAttribute('href'));
+        if (target.length) {
+          e.preventDefault();
+          $('html, body').animate({ scrollTop: target.offset().top - 80 }, 500);
+        }
+      });
+    });
+  </script>
+
 </body>
-
 </html>
